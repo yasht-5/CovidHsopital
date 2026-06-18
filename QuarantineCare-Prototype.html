@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuarantineCare — TPM Prototype</title>
+  <meta name="description" content="Functional prototype for quarantine facility temperature tracking and administration." />
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #172033;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #295fca;
+      --primary-dark: #1e4ca7;
+      --success: #16865d;
+      --warning: #b66a08;
+      --danger: #c63b45;
+      --info: #1d77a8;
+      --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    .app-shell { min-height: 100vh; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      background: rgba(255,255,255,.95);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 42px; height: 42px; border-radius: 13px;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, #295fca, #6a8ee0);
+      color: #fff; font-weight: 800; font-size: 21px;
+      box-shadow: 0 8px 20px rgba(41,95,202,.28);
+    }
+    .brand h1 { font-size: 18px; margin: 0; }
+    .brand p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; gap: 10px; align-items: center; }
+    .role-pill { background: #eaf0ff; color: var(--primary-dark); padding: 8px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+
+    .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 75px); }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 22px 14px;
+    }
+    .nav-btn {
+      width: 100%; border: 0; background: transparent; color: #42526b;
+      padding: 12px 14px; border-radius: 12px; text-align: left;
+      margin-bottom: 7px; display: flex; gap: 10px; align-items: center;
+      font-weight: 650;
+    }
+    .nav-btn:hover { background: #f2f5fb; }
+    .nav-btn.active { background: #eaf0ff; color: var(--primary-dark); }
+    .sidebar-note {
+      margin-top: 22px; padding: 14px; background: #f8fafc; border: 1px solid var(--border);
+      border-radius: 14px; color: var(--muted); font-size: 12px; line-height: 1.45;
+    }
+    main { padding: 28px; }
+
+    .page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+    .page-header h2 { margin: 0; font-size: 27px; }
+    .page-header p { color: var(--muted); margin: 7px 0 0; }
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      border: 1px solid transparent; padding: 10px 14px; border-radius: 11px;
+      font-weight: 700; transition: .18s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline { background: white; border-color: var(--border); color: var(--text); }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-warning { background: #fff3df; color: #8c5308; border-color: #f0d7ad; }
+    .btn-sm { padding: 8px 10px; font-size: 13px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-bottom: 22px; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; box-shadow: var(--shadow);
+    }
+    .stat-label { color: var(--muted); font-size: 13px; font-weight: 700; }
+    .stat-value { font-size: 30px; font-weight: 800; margin-top: 8px; }
+    .stat-caption { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px; }
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .panel-head { padding: 17px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .panel-head h3 { margin: 0; font-size: 16px; }
+    .panel-body { padding: 18px; }
+
+    .filters { display: flex; gap: 10px; flex-wrap: wrap; }
+    .input, select, textarea {
+      width: 100%; border: 1px solid #cfd8e6; border-radius: 10px; padding: 10px 12px;
+      background: white; color: var(--text); outline: none;
+    }
+    .input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(41,95,202,.12); }
+    .search { min-width: 230px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding: 12px; background: #f8fafc; }
+    td { padding: 13px 12px; border-top: 1px solid var(--border); vertical-align: middle; font-size: 14px; }
+    tr:hover td { background: #fbfdff; }
+
+    .patient-name { font-weight: 800; }
+    .subtext { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .badge.success { background: #e6f7ef; color: #116a49; }
+    .badge.warning { background: #fff2dd; color: #95570b; }
+    .badge.danger { background: #ffe8ea; color: #a82e38; }
+    .badge.info { background: #e5f4fb; color: #176487; }
+    .badge.neutral { background: #eef2f7; color: #536174; }
+
+    .task-list { display: grid; gap: 10px; }
+    .task-item { padding: 13px; border: 1px solid var(--border); border-radius: 13px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    .task-item strong { display: block; margin-bottom: 3px; }
+
+    .alert { padding: 13px 14px; border-radius: 12px; margin-bottom: 16px; font-size: 14px; font-weight: 650; }
+    .alert.warning { background: #fff4df; border: 1px solid #f3d79d; color: #84500b; }
+    .alert.danger { background: #ffe9eb; border: 1px solid #f1bdc2; color: #952d36; }
+    .alert.success { background: #eaf8f2; border: 1px solid #bce7d5; color: #126745; }
+    .alert.info { background: #eaf5fb; border: 1px solid #bddfee; color: #185f81; }
+
+    .progress { height: 10px; background: #e9eef5; border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; background: var(--primary); border-radius: inherit; }
+    .metric-row { margin-bottom: 17px; }
+    .metric-line { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+
+    .login-screen {
+      min-height: 100vh; display: grid; place-items: center; padding: 22px;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(84,126,219,.22), transparent 30%),
+        radial-gradient(circle at 90% 90%, rgba(31,157,112,.16), transparent 28%),
+        #f5f7fb;
+    }
+    .login-card {
+      width: min(920px, 100%); background: white; border: 1px solid var(--border);
+      border-radius: 28px; overflow: hidden; box-shadow: 0 30px 80px rgba(15,23,42,.13);
+      display: grid; grid-template-columns: .9fr 1.1fr;
+    }
+    .login-side { padding: 42px; background: linear-gradient(145deg, #2457bc, #5f83da); color: white; }
+    .login-side h1 { font-size: 34px; margin: 20px 0 12px; }
+    .login-side p { line-height: 1.6; color: rgba(255,255,255,.85); }
+    .login-points { margin-top: 30px; display: grid; gap: 13px; }
+    .login-points div { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+    .login-form { padding: 42px; }
+    .login-form h2 { margin: 0; font-size: 26px; }
+    .login-form > p { color: var(--muted); }
+    .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 24px 0; }
+    .role-card {
+      border: 1px solid var(--border); background: white; border-radius: 14px; padding: 14px;
+      text-align: left; transition: .18s ease;
+    }
+    .role-card:hover { border-color: #9db5ec; transform: translateY(-2px); }
+    .role-card.selected { border-color: var(--primary); background: #eef3ff; box-shadow: 0 0 0 3px rgba(41,95,202,.1); }
+    .role-icon { font-size: 23px; }
+    .role-card strong { display: block; margin-top: 7px; }
+    .role-card span { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,.48); display: grid; place-items: center; padding: 18px; z-index: 50; }
+    .modal { width: min(560px, 100%); background: white; border-radius: 20px; box-shadow: 0 30px 80px rgba(15,23,42,.3); overflow: hidden; max-height: 92vh; overflow-y: auto; }
+    .modal-head { padding: 18px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { margin: 0; }
+    .modal-body { padding: 20px; }
+    .modal-foot { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 750; margin-bottom: 7px; }
+    .field small { color: var(--muted); display: block; margin-top: 6px; }
+    .close-btn { border: 0; background: #f0f3f8; width: 34px; height: 34px; border-radius: 10px; }
+
+    .history-list { display: grid; gap: 9px; }
+    .history-row { padding: 11px 12px; border: 1px solid var(--border); border-radius: 11px; display: flex; justify-content: space-between; align-items: center; }
+    .empty { padding: 42px 18px; text-align: center; color: var(--muted); }
+    .toast { position: fixed; right: 22px; bottom: 22px; background: #182033; color: white; padding: 12px 16px; border-radius: 12px; z-index: 80; box-shadow: var(--shadow); max-width: 330px; }
+
+    .prototype-note { background: #eef3ff; border: 1px solid #cbd9f6; color: #244b9b; padding: 11px 13px; border-radius: 12px; font-size: 13px; margin-bottom: 18px; }
+    .kpi-big { font-size: 42px; font-weight: 850; }
+    .section-gap { margin-top: 18px; }
+
+    @media (max-width: 1000px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { display: none; }
+      main { padding: 18px; }
+      .login-card { grid-template-columns: 1fr; }
+      .login-side { display: none; }
+      .topbar { padding: 13px 15px; }
+      .brand p { display: none; }
+      .page-header { flex-direction: column; }
+      .table-wrap { overflow-x: auto; }
+      table { min-width: 760px; }
+    }
+    @media (max-width: 520px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .role-grid, .form-grid { grid-template-columns: 1fr; }
+      .login-form { padding: 28px 22px; }
+      .role-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <section class="login-side">
+        <div class="brand-mark">Q+</div>
+        <h1>QuarantineCare</h1>
+        <p>A lightweight operations app for a high-volume virus quarantine and treatment facility.</p>
+        <div class="login-points">
+          <div><span>✓</span><span>Track every patient’s daily temperature and doctor visit.</span></div>
+          <div><span>✓</span><span>Automatically identify patients who complete 3 fever-free days.</span></div>
+          <div><span>✓</span><span>Reduce delayed discharges and monitor mortality against the 15% benchmark.</span></div>
+        </div>
+      </section>
+      <section class="login-form">
+        <h2>Choose a role</h2>
+        <p>This prototype uses role-based access to demonstrate each workflow.</p>
+        <div class="role-grid" id="roleGrid"></div>
+        <button class="btn btn-primary" style="width:100%" id="enterAppBtn" disabled>Enter prototype</button>
+        <button class="btn btn-outline" style="width:100%; margin-top:10px" id="resetDemoBtn">Reset demo data</button>
+      </section>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">Q+</div>
+        <div><h1>QuarantineCare</h1><p>Virus facility operations prototype</p></div>
+      </div>
+      <div class="top-actions">
+        <span class="role-pill" id="currentRolePill"></span>
+        <button class="btn btn-outline btn-sm" id="switchRoleBtn">Switch role</button>
+      </div>
+    </header>
+    <div class="layout">
+      <aside>
+        <nav id="nav"></nav>
+        <div class="sidebar-note">
+          <strong>Prototype note</strong><br />
+          Demo data is stored in your browser. Refreshing the page keeps your changes.
+        </div>
+      </aside>
+      <main id="mainContent"></main>
+    </div>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRoot"></div>
+
+  <script>
+    const STORAGE_KEY = 'quarantinecare_demo_v1';
+    const FEVER_F = 100.4;
+    const MAX_BEDS = 74;
+
+    const roles = {
+      nurse: { label: 'Nurse', icon: '🩺', description: 'Record daily temperatures' },
+      doctor: { label: 'Doctor', icon: '👨‍⚕️', description: 'Review and treat patients' },
+      admin: { label: 'Admin Staff', icon: '🗂️', description: 'Admissions and discharges' },
+      head: { label: 'Head Doctor', icon: '📊', description: 'Facility performance' }
+    };
+
+    const todayISO = () => new Date().toISOString().slice(0,10);
+    const dateOffset = (days) => {
+      const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0,10);
+    };
+
+    function seedData() {
+      return {
+        nextId: 111,
+        patients: [
+          {
+            id: 'P-101', name: 'Aarav Mehta', age: 42, room: 'A-01', status: 'active', admitted: dateOffset(-6), outcome: null,
+            temperatures: [{date:dateOffset(-3), value:99.1},{date:dateOffset(-2),value:98.9},{date:dateOffset(-1),value:98.7}],
+            doctorVisits: [{date:dateOffset(-1), notes:'Condition stable. Continue hydration.'}], dischargeRecommended: false
+          },
+          {
+            id: 'P-102', name: 'Meera Shah', age: 58, room: 'A-02', status: 'active', admitted: dateOffset(-4), outcome: null,
+            temperatures: [{date:dateOffset(-2),value:101.2},{date:dateOffset(-1),value:100.8}],
+            doctorVisits: [], dischargeRecommended: false
+          },
+          {
+            id: 'P-103', name: 'Kabir Rao', age: 35, room: 'A-03', status: 'active', admitted: dateOffset(-5), outcome: null,
+            temperatures: [{date:dateOffset(-3),value:99.0},{date:dateOffset(-2),value:98.8},{date:dateOffset(-1),value:98.6},{date:todayISO(),value:98.5}],
+            doctorVisits: [], dischargeRecommended: false
+          },
+          {
+            id: 'P-104', name: 'Anaya Iyer', age: 29, room: 'A-04', status: 'active', admitted: dateOffset(-2), outcome: null,
+            temperatures: [], doctorVisits: [], dischargeRecommended: false
+          },
+          {
+            id: 'P-105', name: 'Rohan Desai', age: 66, room: 'B-01', status: 'active', admitted: dateOffset(-8), outcome: null,
+            temperatures: [{date:dateOffset(-2),value:102.1},{date:dateOffset(-1),value:101.7},{date:todayISO(),value:101.4}],
+            doctorVisits: [{date:todayISO(),notes:'Medication adjusted; monitor closely.'}], dischargeRecommended: false
+          },
+          {
+            id: 'P-106', name: 'Ishita Nair', age: 49, room: 'B-02', status: 'active', admitted: dateOffset(-6), outcome: null,
+            temperatures: [{date:dateOffset(-3),value:99.2},{date:dateOffset(-2),value:98.9},{date:dateOffset(-1),value:98.8},{date:todayISO(),value:98.6}],
+            doctorVisits: [{date:todayISO(),notes:'Eligible for discharge review.'}], dischargeRecommended: true
+          },
+          { id:'P-090', name:'Closed Case 1', age:54, room:'-', status:'closed', admitted:dateOffset(-14), discharged:dateOffset(-4), outcome:'recovered', temperatures:[], doctorVisits:[], dischargeRecommended:false },
+          { id:'P-091', name:'Closed Case 2', age:70, room:'-', status:'closed', admitted:dateOffset(-13), discharged:dateOffset(-3), outcome:'deceased', temperatures:[], doctorVisits:[], dischargeRecommended:false },
+          { id:'P-092', name:'Closed Case 3', age:47, room:'-', status:'closed', admitted:dateOffset(-10), discharged:dateOffset(-1), outcome:'recovered', temperatures:[], doctorVisits:[], dischargeRecommended:false },
+          { id:'P-093', name:'Closed Case 4', age:38, room:'-', status:'closed', admitted:dateOffset(-9), discharged:todayISO(), outcome:'recovered', temperatures:[], doctorVisits:[], dischargeRecommended:false }
+        ]
+      };
+    }
+
+    function loadData() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || seedData(); }
+      catch { return seedData(); }
+    }
+    let state = loadData();
+    let currentRole = null;
+    let currentPage = 'dashboard';
+
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function activePatients() { return state.patients.filter(p => p.status === 'active'); }
+    function closedPatients() { return state.patients.filter(p => p.status === 'closed'); }
+    function todayTemp(p) { return p.temperatures.find(t => t.date === todayISO()); }
+    function todayVisit(p) { return p.doctorVisits.find(v => v.date === todayISO()); }
+    function occupiedBeds() { return activePatients().length; }
+    function availableBeds() { return Math.max(0, MAX_BEDS - occupiedBeds()); }
+    function feverFreeDays(p) {
+      const byDate = [...p.temperatures].sort((a,b)=>b.date.localeCompare(a.date));
+      if (!byDate.length) return 0;
+      let streak = 0;
+      let expectedDate = new Date(byDate[0].date + 'T00:00:00');
+      for (const t of byDate) {
+        const currentDate = new Date(t.date + 'T00:00:00');
+        if (currentDate.getTime() !== expectedDate.getTime() || t.value >= FEVER_F) break;
+        streak++;
+        expectedDate.setDate(expectedDate.getDate() - 1);
+      }
+      return streak;
+    }
+    function eligible(p) { return feverFreeDays(p) >= 3; }
+    function mortalityRate() {
+      const closed = closedPatients();
+      if (!closed.length) return 0;
+      return closed.filter(p=>p.outcome==='deceased').length / closed.length * 100;
+    }
+    function recoveryRate() {
+      const closed = closedPatients();
+      if (!closed.length) return 0;
+      return closed.filter(p=>p.outcome==='recovered').length / closed.length * 100;
+    }
+    function avgStay() {
+      const closed = closedPatients();
+      if (!closed.length) return 0;
+      const days = closed.map(p => Math.max(1, Math.ceil((new Date(p.discharged)-new Date(p.admitted))/86400000)));
+      return (days.reduce((a,b)=>a+b,0)/days.length).toFixed(1);
+    }
+    function fmtDate(s) { return new Date(s + 'T00:00:00').toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'}); }
+    function escapeHtml(str='') { return String(str).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+
+    function toast(message) {
+      const root = document.getElementById('toastRoot');
+      root.innerHTML = `<div class="toast">${escapeHtml(message)}</div>`;
+      setTimeout(()=>root.innerHTML='', 2600);
+    }
+
+    function renderRoleCards() {
+      const root = document.getElementById('roleGrid');
+      root.innerHTML = Object.entries(roles).map(([key,role])=>`
+        <button class="role-card" data-role="${key}">
+          <span class="role-icon">${role.icon}</span>
+          <strong>${role.label}</strong>
+          <span>${role.description}</span>
+        </button>`).join('');
+      root.querySelectorAll('.role-card').forEach(btn => btn.addEventListener('click', ()=>{
+        currentRole = btn.dataset.role;
+        root.querySelectorAll('.role-card').forEach(b=>b.classList.toggle('selected', b===btn));
+        document.getElementById('enterAppBtn').disabled = false;
+      }));
+    }
+
+    function enterApp() {
+      currentPage = 'dashboard';
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      document.getElementById('currentRolePill').textContent = `${roles[currentRole].icon} ${roles[currentRole].label}`;
+      renderNav(); render();
+    }
+
+    function renderNav() {
+      const common = [{id:'dashboard',label:'Dashboard',icon:'▦'},{id:'patients',label:'Patients',icon:'◉'}];
+      const roleItems = {
+        nurse: [{id:'temperature',label:'Temperature rounds',icon:'🌡️'}],
+        doctor: [{id:'rounds',label:'Doctor rounds',icon:'🩺'}],
+        admin: [{id:'admissions',label:'Admissions',icon:'＋'},{id:'discharges',label:'Discharges',icon:'↗'}],
+        head: [{id:'analytics',label:'Performance analytics',icon:'▥'}]
+      };
+      const items = [...common, ...(roleItems[currentRole]||[])];
+      document.getElementById('nav').innerHTML = items.map(i=>`<button class="nav-btn ${currentPage===i.id?'active':''}" data-page="${i.id}"><span>${i.icon}</span>${i.label}</button>`).join('');
+      document.querySelectorAll('.nav-btn').forEach(b=>b.addEventListener('click',()=>{currentPage=b.dataset.page;renderNav();render();}));
+    }
+
+    function render() {
+      const pages = {
+        dashboard: renderDashboard,
+        patients: renderPatients,
+        temperature: renderTemperatureRounds,
+        rounds: renderDoctorRounds,
+        admissions: renderAdmissions,
+        discharges: renderDischarges,
+        analytics: renderAnalytics
+      };
+      (pages[currentPage] || renderDashboard)();
+    }
+
+    function stat(label,value,caption='') { return `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-caption">${caption}</div></div>`; }
+
+    function renderDashboard() {
+      const active = activePatients();
+      const tempPending = active.filter(p=>!todayTemp(p)).length;
+      const visitsPending = active.filter(p=>!todayVisit(p)).length;
+      const dischargeReady = active.filter(p=>eligible(p)).length;
+      const m = mortalityRate();
+      const roleTasks = {
+        nurse: active.filter(p=>!todayTemp(p)).slice(0,5).map(p=>taskItem(p,'Record temperature',()=>openTemperatureModal(p.id))),
+        doctor: active.filter(p=>!todayVisit(p)).slice(0,5).map(p=>taskItem(p,'Review patient',()=>openDoctorModal(p.id))),
+        admin: active.filter(p=>p.dischargeRecommended).slice(0,5).map(p=>taskItem(p,'Process discharge',()=>openDischargeModal(p.id))),
+        head: []
+      };
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>${roles[currentRole].label} dashboard</h2><p>Today’s facility status and the most urgent actions.</p></div></div>
+        <div class="prototype-note">Demo mode: switch roles at any time to experience the complete workflow.</div>
+        ${m>15?`<div class="alert danger">⚠ Mortality is ${m.toFixed(1)}%, above the expected 15% benchmark.</div>`:''}
+        <section class="stats-grid">
+          ${stat('Active patients', active.length, `${availableBeds()} of ${MAX_BEDS} beds available`)}
+          ${stat('Temperature pending', tempPending, 'Must be recorded today')}
+          ${stat('Doctor visits pending', visitsPending, 'For today’s round')}
+          ${stat('Ready for discharge', dischargeReady, '3+ fever-free readings')}
+        </section>
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head"><h3>Priority queue</h3><span class="badge info">Today</span></div>
+            <div class="panel-body">
+              <div class="task-list" id="dashboardTasks"></div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><h3>Facility health</h3></div>
+            <div class="panel-body">
+              <div class="metric-row"><div class="metric-line"><span>Bed occupancy</span><span>${occupiedBeds()}/${MAX_BEDS}</span></div><div class="progress"><div style="width:${occupiedBeds()/MAX_BEDS*100}%"></div></div></div>
+              <div class="metric-row"><div class="metric-line"><span>Recovery rate</span><span>${recoveryRate().toFixed(1)}%</span></div><div class="progress"><div style="width:${recoveryRate()}%"></div></div></div>
+              <div class="metric-row"><div class="metric-line"><span>Mortality rate</span><span>${mortalityRate().toFixed(1)}%</span></div><div class="progress"><div style="width:${Math.min(mortalityRate(),100)}%; background:${mortalityRate()>15?'var(--danger)':'var(--success)'}"></div></div></div>
+            </div>
+          </section>
+        </div>`;
+      const root = document.getElementById('dashboardTasks');
+      if (currentRole === 'head') root.innerHTML = `<div class="empty">Use Performance analytics for the detailed facility view.</div>`;
+      else {
+        const tasks = roleTasks[currentRole];
+        root.innerHTML = tasks.length ? tasks.map((t,i)=>t.html.replace('TASK_INDEX',i)).join('') : `<div class="alert success">✓ No pending priority tasks for this role.</div>`;
+        tasks.forEach((t,i)=> document.getElementById(`task-${i}`)?.addEventListener('click',t.action));
+      }
+    }
+
+    function taskItem(p, actionText, action) {
+      return { html:`<div class="task-item"><div><strong>${escapeHtml(p.name)}</strong><span class="subtext">${p.id} · Room ${p.room}</span></div><button class="btn btn-primary btn-sm" id="task-TASK_INDEX">${actionText}</button></div>`, action };
+    }
+
+    function patientRow(p, action='view') {
+      const temp = todayTemp(p);
+      const visit = todayVisit(p);
+      let actionButton = `<button class="btn btn-outline btn-sm" onclick="openPatientModal('${p.id}')">View</button>`;
+      if (action==='temp') actionButton = `<button class="btn btn-primary btn-sm" onclick="openTemperatureModal('${p.id}')" ${temp?'disabled':''}>${temp?'Recorded':'Add temperature'}</button>`;
+      if (action==='doctor') actionButton = `<button class="btn btn-primary btn-sm" onclick="openDoctorModal('${p.id}')" ${visit?'disabled':''}>${visit?'Visited':'Review'}</button>`;
+      return `<tr>
+        <td><div class="patient-name">${escapeHtml(p.name)}</div><div class="subtext">${p.id} · Age ${p.age}</div></td>
+        <td>${p.room}</td>
+        <td>${temp?`<span class="badge ${temp.value>=FEVER_F?'danger':'success'}">${temp.value.toFixed(1)}°F</span>`:`<span class="badge warning">Pending</span>`}</td>
+        <td>${visit?`<span class="badge success">Completed</span>`:`<span class="badge warning">Pending</span>`}</td>
+        <td><span class="badge ${eligible(p)?'success':'neutral'}">${feverFreeDays(p)} day${feverFreeDays(p)===1?'':'s'}</span></td>
+        <td>${p.dischargeRecommended?'<span class="badge info">Recommended</span>':eligible(p)?'<span class="badge warning">Doctor review</span>':'—'}</td>
+        <td>${actionButton}</td>
+      </tr>`;
+    }
+
+    function renderPatients() {
+      const rows = activePatients().map(p=>patientRow(p)).join('');
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Active patients</h2><p>A single source of truth for daily patient status.</p></div></div>
+        <section class="panel">
+          <div class="panel-head"><h3>${activePatients().length} active records</h3><div class="filters"><input id="patientSearch" class="input search" placeholder="Search name, ID or room"></div></div>
+          <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Today’s temp</th><th>Doctor visit</th><th>Fever-free</th><th>Discharge</th><th></th></tr></thead><tbody id="patientRows">${rows}</tbody></table></div>
+        </section>`;
+      document.getElementById('patientSearch').addEventListener('input',e=>{
+        const q=e.target.value.toLowerCase();
+        document.getElementById('patientRows').innerHTML = activePatients().filter(p=>`${p.name} ${p.id} ${p.room}`.toLowerCase().includes(q)).map(p=>patientRow(p)).join('') || `<tr><td colspan="7"><div class="empty">No matching patients.</div></td></tr>`;
+      });
+    }
+
+    function renderTemperatureRounds() {
+      const pending = activePatients().filter(p=>!todayTemp(p));
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Temperature rounds</h2><p>Record one temperature per patient per day.</p></div></div>
+        ${pending.length?`<div class="alert warning">${pending.length} patient${pending.length===1?' is':'s are'} still waiting for today’s temperature.</div>`:`<div class="alert success">✓ All active patients have a temperature recorded today.</div>`}
+        <section class="panel"><div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Today’s temp</th><th>Doctor visit</th><th>Fever-free</th><th>Discharge</th><th></th></tr></thead><tbody>${activePatients().map(p=>patientRow(p,'temp')).join('')}</tbody></table></div></section>`;
+    }
+
+    function renderDoctorRounds() {
+      const pending = activePatients().filter(p=>!todayVisit(p));
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Doctor rounds</h2><p>Review today’s temperature before completing each visit.</p></div></div>
+        ${pending.length?`<div class="alert warning">${pending.length} patient${pending.length===1?' is':'s are'} still waiting for a doctor visit.</div>`:`<div class="alert success">✓ All active patients have been visited today.</div>`}
+        <section class="panel"><div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Today’s temp</th><th>Doctor visit</th><th>Fever-free</th><th>Discharge</th><th></th></tr></thead><tbody>${activePatients().map(p=>patientRow(p,'doctor')).join('')}</tbody></table></div></section>`;
+    }
+
+    function renderAdmissions() {
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Admissions</h2><p>Register patients and assign available rooms.</p></div><div class="header-actions"><button class="btn btn-primary" id="newAdmissionBtn" ${availableBeds()===0?'disabled':''}>+ Admit patient</button></div></div>
+        ${availableBeds()===0?'<div class="alert danger">Facility full. No beds are available for a new admission.</div>':`<div class="alert info">${availableBeds()} beds currently available out of ${MAX_BEDS}.</div>`}
+        <section class="stats-grid">
+          ${stat('Capacity',MAX_BEDS,'Maximum active patients')}
+          ${stat('Occupied',occupiedBeds(),'Active patients')}
+          ${stat('Available',availableBeds(),'Ready for admission')}
+          ${stat('Occupancy',`${(occupiedBeds()/MAX_BEDS*100).toFixed(1)}%`,'Current usage')}
+        </section>
+        <section class="panel"><div class="panel-head"><h3>Recently admitted</h3></div><div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Admission date</th><th>Status</th></tr></thead><tbody>${activePatients().sort((a,b)=>b.admitted.localeCompare(a.admitted)).map(p=>`<tr><td><div class="patient-name">${escapeHtml(p.name)}</div><div class="subtext">${p.id} · Age ${p.age}</div></td><td>${p.room}</td><td>${fmtDate(p.admitted)}</td><td><span class="badge success">Active</span></td></tr>`).join('')}</tbody></table></div></section>`;
+      document.getElementById('newAdmissionBtn')?.addEventListener('click',openAdmissionModal);
+    }
+
+    function renderDischarges() {
+      const queue = activePatients().filter(p=>p.dischargeRecommended);
+      const waiting = activePatients().filter(p=>eligible(p) && !p.dischargeRecommended);
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Discharges</h2><p>Complete doctor-approved discharges promptly to free beds.</p></div></div>
+        ${queue.length?`<div class="alert info">${queue.length} patient${queue.length===1?' is':'s are'} approved and waiting for admin discharge.</div>`:'<div class="alert success">✓ No doctor-approved discharges are waiting.</div>'}
+        <section class="panel"><div class="panel-head"><h3>Approved queue</h3></div><div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Fever-free</th><th>Doctor approval</th><th></th></tr></thead><tbody>${queue.length?queue.map(p=>`<tr><td><div class="patient-name">${escapeHtml(p.name)}</div><div class="subtext">${p.id}</div></td><td>${p.room}</td><td><span class="badge success">${feverFreeDays(p)} days</span></td><td><span class="badge success">Approved</span></td><td><button class="btn btn-success btn-sm" onclick="openDischargeModal('${p.id}')">Discharge</button></td></tr>`).join(''):`<tr><td colspan="5"><div class="empty">No approved patients in the queue.</div></td></tr>`}</tbody></table></div></section>
+        <section class="panel section-gap"><div class="panel-head"><h3>Eligible but awaiting doctor recommendation</h3></div><div class="table-wrap"><table><thead><tr><th>Patient</th><th>Room</th><th>Fever-free</th><th>Status</th></tr></thead><tbody>${waiting.length?waiting.map(p=>`<tr><td><div class="patient-name">${escapeHtml(p.name)}</div><div class="subtext">${p.id}</div></td><td>${p.room}</td><td>${feverFreeDays(p)} days</td><td><span class="badge warning">Doctor action required</span></td></tr>`).join(''):`<tr><td colspan="4"><div class="empty">No patients waiting for doctor approval.</div></td></tr>`}</tbody></table></div></section>`;
+    }
+
+    function renderAnalytics() {
+      const m=mortalityRate(), r=recoveryRate();
+      const tempCompletion = activePatients().length ? (activePatients().filter(todayTemp).length/activePatients().length*100) : 0;
+      const visitCompletion = activePatients().length ? (activePatients().filter(todayVisit).length/activePatients().length*100) : 0;
+      document.getElementById('mainContent').innerHTML = `
+        <div class="page-header"><div><h2>Performance analytics</h2><p>Monitor treatment outcomes and operational quality.</p></div></div>
+        ${m>15?`<div class="alert danger">⚠ Mortality is ${m.toFixed(1)}%, above the expected 15% benchmark. A clinical and process review is required.</div>`:`<div class="alert success">✓ Mortality is within the expected 15% benchmark.</div>`}
+        <section class="stats-grid">
+          ${stat('Recovery rate',`${r.toFixed(1)}%`,'Benchmark: 85%')}
+          ${stat('Mortality rate',`${m.toFixed(1)}%`,'Expected: 15% or lower')}
+          ${stat('Average stay',`${avgStay()} days`,'Closed cases')}
+          ${stat('Closed cases',closedPatients().length,'Recovery or death')}
+        </section>
+        <div class="grid-2">
+          <section class="panel"><div class="panel-head"><h3>Daily process completion</h3></div><div class="panel-body">
+            <div class="metric-row"><div class="metric-line"><span>Temperatures recorded</span><span>${tempCompletion.toFixed(0)}%</span></div><div class="progress"><div style="width:${tempCompletion}%"></div></div></div>
+            <div class="metric-row"><div class="metric-line"><span>Doctor visits completed</span><span>${visitCompletion.toFixed(0)}%</span></div><div class="progress"><div style="width:${visitCompletion}%"></div></div></div>
+            <div class="metric-row"><div class="metric-line"><span>Recovery benchmark</span><span>${r.toFixed(1)}% / 85%</span></div><div class="progress"><div style="width:${Math.min(100,r/85*100)}%; background:${r>=85?'var(--success)':'var(--warning)'}"></div></div></div>
+          </div></section>
+          <section class="panel"><div class="panel-head"><h3>Outcome summary</h3></div><div class="panel-body">
+            <div class="kpi-big">${closedPatients().filter(p=>p.outcome==='recovered').length}</div><div class="subtext">Recovered patients</div>
+            <div class="kpi-big section-gap">${closedPatients().filter(p=>p.outcome==='deceased').length}</div><div class="subtext">Deaths recorded</div>
+          </div></section>
+        </div>`;
+    }
+
+    function openModal(title, body, footer='') {
+      document.getElementById('modalRoot').innerHTML = `<div class="modal-backdrop" id="backdrop"><div class="modal"><div class="modal-head"><h3>${title}</h3><button class="close-btn" onclick="closeModal()">✕</button></div><div class="modal-body">${body}</div>${footer?`<div class="modal-foot">${footer}</div>`:''}</div></div>`;
+      document.getElementById('backdrop').addEventListener('click',e=>{if(e.target.id==='backdrop')closeModal();});
+    }
+    function closeModal(){ document.getElementById('modalRoot').innerHTML=''; }
+
+    window.openPatientModal = function(id) {
+      const p=state.patients.find(x=>x.id===id);
+      const history=[...p.temperatures].sort((a,b)=>b.date.localeCompare(a.date));
+      openModal(`${escapeHtml(p.name)} · ${p.id}`, `
+        <div class="form-grid"><div><strong>Room</strong><div class="subtext">${p.room}</div></div><div><strong>Age</strong><div class="subtext">${p.age}</div></div><div><strong>Admitted</strong><div class="subtext">${fmtDate(p.admitted)}</div></div><div><strong>Fever-free streak</strong><div class="subtext">${feverFreeDays(p)} day(s)</div></div></div>
+        <h4>Temperature history</h4>
+        <div class="history-list">${history.length?history.map(t=>`<div class="history-row"><span>${fmtDate(t.date)}</span><span class="badge ${t.value>=FEVER_F?'danger':'success'}">${t.value.toFixed(1)}°F</span></div>`).join(''):'<div class="empty">No temperatures recorded.</div>'}</div>
+      `);
+    }
+
+    window.openTemperatureModal = function(id) {
+      const p=state.patients.find(x=>x.id===id);
+      if(todayTemp(p)){ toast('Temperature has already been recorded for this patient today.'); return; }
+      openModal('Record temperature', `
+        <div class="alert info"><strong>${escapeHtml(p.name)}</strong> · ${p.id} · Room ${p.room}</div>
+        <div class="field"><label>Temperature (°F)</label><input class="input" id="tempValue" type="number" min="90" max="110" step="0.1" placeholder="e.g. 99.2"><small>Valid range: 90.0°F to 110.0°F</small></div>
+        <div class="field"><label>Optional note</label><textarea id="tempNote" rows="3" placeholder="Add an observation"></textarea></div>
+      `, `<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="saveTempBtn">Save reading</button>`);
+      document.getElementById('saveTempBtn').addEventListener('click',()=>{
+        const value=Number(document.getElementById('tempValue').value);
+        const note=document.getElementById('tempNote').value.trim();
+        if(!value || value<90 || value>110){toast('Enter a valid temperature between 90°F and 110°F.');return;}
+        p.temperatures.push({date:todayISO(),value,note}); save(); closeModal(); toast('Temperature recorded successfully.'); render();
+      });
+    }
+
+    window.openDoctorModal = function(id) {
+      const p=state.patients.find(x=>x.id===id);
+      if(todayVisit(p)){ toast('This patient has already been visited today.'); return; }
+      const temp=todayTemp(p);
+      const canRecommend=eligible(p);
+      const history=[...p.temperatures].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,4);
+      openModal('Doctor review', `
+        ${!temp?'<div class="alert warning">Today’s temperature has not been recorded. You may continue, but the visit will be marked with this warning.</div>':''}
+        <div class="alert info"><strong>${escapeHtml(p.name)}</strong> · ${p.id} · Room ${p.room}</div>
+        <h4>Recent temperatures</h4>
+        <div class="history-list">${history.length?history.map(t=>`<div class="history-row"><span>${fmtDate(t.date)}</span><span class="badge ${t.value>=FEVER_F?'danger':'success'}">${t.value.toFixed(1)}°F</span></div>`).join(''):'<div class="empty">No temperature history.</div>'}</div>
+        <div class="field section-gap"><label>Treatment / visit notes</label><textarea id="doctorNotes" rows="4" placeholder="Record clinical observations and treatment decisions"></textarea></div>
+        <label style="display:flex;gap:9px;align-items:flex-start"><input type="checkbox" id="recommendDischarge" ${canRecommend?'':'disabled'}><span><strong>Recommend discharge</strong><small style="display:block;color:var(--muted);margin-top:3px">${canRecommend?'Patient has completed 3 fever-free days.':'Available only after 3 consecutive fever-free days.'}</small></span></label>
+      `, `<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="completeVisitBtn">Complete visit</button>`);
+      document.getElementById('completeVisitBtn').addEventListener('click',()=>{
+        const notes=document.getElementById('doctorNotes').value.trim();
+        const recommend=document.getElementById('recommendDischarge').checked;
+        if(!notes){toast('Please add a brief treatment or visit note.');return;}
+        p.doctorVisits.push({date:todayISO(),notes,tempMissing:!temp});
+        if(recommend) p.dischargeRecommended=true;
+        save(); closeModal(); toast(recommend?'Visit completed and discharge recommended.':'Doctor visit completed.'); render();
+      });
+    }
+
+    function openAdmissionModal() {
+      if(availableBeds()===0){toast('Facility full. No beds are available.');return;}
+      openModal('Admit new patient', `
+        <div class="form-grid">
+          <div class="field"><label>Full name</label><input class="input" id="admitName" placeholder="Patient name"></div>
+          <div class="field"><label>Age</label><input class="input" id="admitAge" type="number" min="1" max="120" placeholder="Age"></div>
+          <div class="field"><label>Room / bed</label><input class="input" id="admitRoom" placeholder="e.g. C-07"></div>
+          <div class="field"><label>Admission date</label><input class="input" id="admitDate" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+        </div>
+      `, `<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-primary" id="saveAdmissionBtn">Admit patient</button>`);
+      document.getElementById('saveAdmissionBtn').addEventListener('click',()=>{
+        const name=document.getElementById('admitName').value.trim();
+        const age=Number(document.getElementById('admitAge').value);
+        const room=document.getElementById('admitRoom').value.trim().toUpperCase();
+        const admitted=document.getElementById('admitDate').value;
+        if(!name||!age||!room||!admitted){toast('Complete all required fields.');return;}
+        if(activePatients().some(p=>p.room.toLowerCase()===room.toLowerCase())){toast('That room or bed is already occupied.');return;}
+        const id=`P-${state.nextId++}`;
+        state.patients.push({id,name,age,room,status:'active',admitted,outcome:null,temperatures:[],doctorVisits:[],dischargeRecommended:false});
+        save(); closeModal(); toast(`${name} admitted successfully.`); render();
+      });
+    }
+
+    window.openDischargeModal = function(id) {
+      const p=state.patients.find(x=>x.id===id);
+      if(!p.dischargeRecommended){toast('A doctor must recommend discharge first.');return;}
+      openModal('Confirm discharge', `
+        <div class="alert success"><strong>${escapeHtml(p.name)}</strong> has doctor approval and ${feverFreeDays(p)} fever-free days.</div>
+        <div class="field"><label>Outcome</label><select id="outcome"><option value="recovered">Recovered / cured</option><option value="deceased">Deceased</option></select></div>
+        <div class="field"><label>Discharge / closure date</label><input class="input" id="closureDate" type="date" value="${todayISO()}" max="${todayISO()}"></div>
+        <div class="alert warning">This action removes the patient from the active list and frees room ${p.room}.</div>
+      `, `<button class="btn btn-outline" onclick="closeModal()">Cancel</button><button class="btn btn-success" id="confirmDischargeBtn">Confirm</button>`);
+      document.getElementById('confirmDischargeBtn').addEventListener('click',()=>{
+        p.status='closed'; p.outcome=document.getElementById('outcome').value; p.discharged=document.getElementById('closureDate').value; p.room='-';
+        save(); closeModal(); toast('Patient record closed and bed released.'); render();
+      });
+    }
+
+    document.getElementById('enterAppBtn').addEventListener('click',enterApp);
+    document.getElementById('switchRoleBtn').addEventListener('click',()=>{
+      document.getElementById('app').classList.add('hidden'); document.getElementById('loginScreen').classList.remove('hidden'); currentRole=null;
+      document.querySelectorAll('.role-card').forEach(b=>b.classList.remove('selected')); document.getElementById('enterAppBtn').disabled=true;
+    });
+    document.getElementById('resetDemoBtn').addEventListener('click',()=>{
+      state=seedData(); save(); toast('Demo data reset.');
+    });
+
+    renderRoleCards();
+  </script>
+</body>
+</html>
